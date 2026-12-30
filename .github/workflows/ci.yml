@@ -37,12 +37,13 @@ jobs:
 
       - name: Audit formulas
         run: |
-          brew audit --strict siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
+          brew audit --strict siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer siphai-soc/tap/siphai-mcp
 
       - name: Install and test formulas
         run: |
           set -euo pipefail
-          brew install siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
-          brew test siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
+          brew install siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer siphai-soc/tap/siphai-mcp
+          brew test siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer siphai-soc/tap/siphai-mcp
           atomic-installer --help | head -n 1
           log-streamer --version
+          command -v siphai-mcp

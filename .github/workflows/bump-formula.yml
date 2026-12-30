@@ -12,6 +12,7 @@ on:
         options:
           - atomic-installer
           - log-streamer
+          - siphai-mcp
       version:
         description: "Release version (e.g. 0.2.0 or v0.2.0)"
         required: true
@@ -50,7 +51,7 @@ jobs:
             VERSION="${DISPATCH_VERSION#v}"
           fi
           case "$FORMULA" in
-            atomic-installer|log-streamer) ;;
+            atomic-installer|log-streamer|siphai-mcp) ;;
             *) echo "::error::Unsupported formula: $FORMULA"; exit 1 ;;
           esac
           echo "formula=$FORMULA" >> "$GITHUB_OUTPUT"
@@ -121,6 +122,8 @@ jobs:
           brew test "siphai-soc/tap/${FORMULA}"
           if [ "$FORMULA" = "atomic-installer" ]; then
             atomic-installer --help | head -n 1
+          elif [ "$FORMULA" = "siphai-mcp" ]; then
+            command -v siphai-mcp
           else
             "${FORMULA}" --version
           fi

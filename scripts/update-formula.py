@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministically update a Homebrew formula from GitHub Release SHA256SUMS.txt."""
+"""Deterministically update a Homebrew formula from GitHub Releases or PyPI."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import urllib.request
@@ -11,16 +12,22 @@ from pathlib import Path
 
 FORMULAS: dict[str, dict[str, str]] = {
     "atomic-installer": {
+        "source": "github",
         "repo": "SiphAI-SOC/atomic-installer",
         "darwin_arm64": "atomic-installer-v{version}-aarch64-apple-darwin.tar.gz",
         "linux_x86_64": "atomic-installer-v{version}-x86_64-unknown-linux-gnu.tar.gz",
         "linux_arm64": "atomic-installer-v{version}-aarch64-unknown-linux-gnu.tar.gz",
     },
     "log-streamer": {
+        "source": "github",
         "repo": "SiphAI-SOC/log-streamer",
         "darwin_arm64": "log-streamer-v{version}-macos-arm64.tar.gz",
         "linux_x86_64": "log-streamer-v{version}-linux-x86_64.tar.gz",
         "linux_arm64": "log-streamer-v{version}-linux-arm64.tar.gz",
+    },
+    "siphai-mcp": {
+        "source": "pypi",
+        "package": "siphai-mcp",
     },
 }
 
@@ -83,6 +90,41 @@ def update_formula_file(formula: str, version: str, checksums: dict[str, str], r
     print(f"Updated {formula_path} to v{version}")
 
 
+def fetch_pypi_sdist(package: str, version: str) -> tuple[str, str]:
+    url = f"https://pypi.org/pypi/{package}/{version}/json"
+    req = urllib.request.Request(url, headers={"User-Agent": "SiphAI-SOC-homebrew-tap-updater"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    for item in data.get("urls", []):
+        if item.get("packagetype") == "sdist":
+            return item["url"], item["digests"]["sha256"]
+    raise SystemExit(f"No sdist found on PyPI for {package}=={version}")
+
+
+def update_pypi_formula_file(formula: str, version: str, new_url: str, new_sha: str, root: Path) -> None:
+    formula_path = root / "Formula" / f"{formula}.rb"
+    if not formula_path.exists():
+        raise SystemExit(f"Formula file not found: {formula_path}")
+
+    content = formula_path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'^(?P<indent>[ \t]*)url\s+"[^"]+"\s*\n'
+        r'[ \t]*sha256\s+"[0-9a-f]{64}"',
+        re.MULTILINE,
+    )
+    content, replaced = pattern.subn(
+        rf'\g<indent>url "{new_url}"\n\g<indent>sha256 "{new_sha}"',
+        content,
+        count=1,
+    )
+    if replaced != 1:
+        raise SystemExit(f"Could not update top-level url/sha256 block in {formula_path}")
+
+    formula_path.write_text(content, encoding="utf-8")
+    print(f"Updated {formula_path} to v{version}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Update a SiphAI-SOC Homebrew formula.")
     parser.add_argument("--formula", required=True, choices=sorted(FORMULAS.keys()))
@@ -93,10 +135,14 @@ def main() -> int:
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", version):
         raise SystemExit(f"Invalid semantic version: {args.version}")
 
-    repo = FORMULAS[args.formula]["repo"]
-    checksums = fetch_checksums(repo, version)
+    cfg = FORMULAS[args.formula]
     root = Path(__file__).resolve().parent.parent
-    update_formula_file(args.formula, version, checksums, root)
+    if cfg["source"] == "pypi":
+        new_url, new_sha = fetch_pypi_sdist(cfg["package"], version)
+        update_pypi_formula_file(args.formula, version, new_url, new_sha, root)
+    else:
+        checksums = fetch_checksums(cfg["repo"], version)
+        update_formula_file(args.formula, version, checksums, root)
     return 0
 
 
