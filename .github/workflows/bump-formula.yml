@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   prepare:
@@ -129,7 +130,7 @@ jobs:
           fi
 
   commit:
-    name: Commit and push updated formula
+    name: Open PR with updated formula
     needs: [prepare, verify]
     if: needs.prepare.outputs.changed == 'true'
     runs-on: ubuntu-latest
@@ -143,13 +144,24 @@ jobs:
           name: updated-formula
           path: Formula
 
-      - name: Commit and push to main
+      - name: Commit branch and open pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           FORMULA="${{ needs.prepare.outputs.formula }}"
           VERSION="${{ needs.prepare.outputs.version }}"
+          BRANCH="bump/${FORMULA}-${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
           git add "Formula/${FORMULA}.rb"
           git commit -m "${FORMULA} ${VERSION}"
-          git push origin main
+          git push --force-with-lease origin "$BRANCH"
+          if ! gh pr list --head "$BRANCH" --state open --json number -q '.[0].number' | grep -q .; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "${FORMULA} ${VERSION}" \
+              --body "Automated Homebrew formula bump for \`${FORMULA}\` to \`v${VERSION}\` (verified on \`ubuntu-24.04\`)."
+          fi
