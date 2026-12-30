@@ -99,7 +99,7 @@ jobs:
 
       - name: Set up Homebrew on Linux
         if: runner.os == 'Linux'
-        uses: Homebrew/actions/setup-homebrew@master
+        uses: Homebrew/actions/setup-homebrew@main
 
       - name: Link checkout into Homebrew tap directory
         run: |
