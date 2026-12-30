@@ -19,20 +19,24 @@ on:
         type: string
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+concurrency:
+  group: bump-formula-${{ github.event.client_payload.formula || github.event.inputs.formula }}
+  cancel-in-progress: false
 
 jobs:
   prepare:
     name: Update formula file
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       formula: ${{ steps.meta.outputs.formula }}
       version: ${{ steps.meta.outputs.version }}
       changed: ${{ steps.diff.outputs.changed }}
     steps:
       - name: Checkout tap
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve inputs
         id: meta
@@ -59,10 +63,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Update formula from release SHA256SUMS.txt
+        env:
+          FORMULA: ${{ steps.meta.outputs.formula }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           python3 scripts/update-formula.py \
-            --formula "${{ steps.meta.outputs.formula }}" \
-            --version "${{ steps.meta.outputs.version }}"
+            --formula "${FORMULA}" \
+            --version "${VERSION}"
 
       - name: Check for changes
         id: diff
@@ -75,7 +82,7 @@ jobs:
 
       - name: Upload updated formula
         if: steps.diff.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: updated-formula
           path: Formula/${{ steps.meta.outputs.formula }}.rb
@@ -85,23 +92,24 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.changed == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: true
       matrix:
         os: [ubuntu-24.04]
     steps:
       - name: Checkout tap
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download updated formula
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: updated-formula
           path: Formula
 
       - name: Set up Homebrew on Linux
         if: runner.os == 'Linux'
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
 
       - name: Link checkout into Homebrew tap directory
         run: |
@@ -115,9 +123,10 @@ jobs:
           fi
 
       - name: Audit, install, and test formula
+        env:
+          FORMULA: ${{ needs.prepare.outputs.formula }}
         run: |
           set -euo pipefail
-          FORMULA="${{ needs.prepare.outputs.formula }}"
           brew audit --strict "siphai-soc/tap/${FORMULA}"
           brew install "siphai-soc/tap/${FORMULA}"
           brew test "siphai-soc/tap/${FORMULA}"
@@ -134,12 +143,16 @@ jobs:
     needs: [prepare, verify]
     if: needs.prepare.outputs.changed == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout tap
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download updated formula
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: updated-formula
           path: Formula
@@ -147,10 +160,10 @@ jobs:
       - name: Commit branch and open pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORMULA: ${{ needs.prepare.outputs.formula }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          FORMULA="${{ needs.prepare.outputs.formula }}"
-          VERSION="${{ needs.prepare.outputs.version }}"
           BRANCH="bump/${FORMULA}-${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
