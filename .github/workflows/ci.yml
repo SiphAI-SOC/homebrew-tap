@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Audit, install & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    steps:
+      - name: Checkout tap
+        uses: actions/checkout@v4
+
+      - name: Set up Homebrew on Linux
+        if: runner.os == 'Linux'
+        uses: Homebrew/actions/setup-homebrew@master
+
+      - name: Link checkout into Homebrew tap directory
+        run: |
+          set -euo pipefail
+          TAP_DIR="$(brew --repository)/Library/Taps/siphai-soc/homebrew-tap"
+          mkdir -p "$(dirname "$TAP_DIR")"
+          rm -rf "$TAP_DIR"
+          ln -s "$GITHUB_WORKSPACE" "$TAP_DIR"
+
+      - name: Audit formulas
+        run: |
+          brew audit --strict siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
+
+      - name: Install and test formulas
+        run: |
+          set -euo pipefail
+          brew install siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
+          brew test siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
+          atomic-installer --version
+          log-streamer --version

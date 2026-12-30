@@ -1,0 +1,145 @@
+name: Bump Formula
+
+on:
+  repository_dispatch:
+    types: [bump-formula]
+  workflow_dispatch:
+    inputs:
+      formula:
+        description: "Formula name to update"
+        required: true
+        type: choice
+        options:
+          - atomic-installer
+          - log-streamer
+      version:
+        description: "Release version (e.g. 0.2.0 or v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Update formula file
+    runs-on: ubuntu-latest
+    outputs:
+      formula: ${{ steps.meta.outputs.formula }}
+      version: ${{ steps.meta.outputs.version }}
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Checkout tap
+        uses: actions/checkout@v4
+
+      - name: Resolve inputs
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_FORMULA: ${{ github.event.client_payload.formula }}
+          DISPATCH_VERSION: ${{ github.event.client_payload.version }}
+          INPUT_FORMULA: ${{ github.event.inputs.formula }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            FORMULA="$INPUT_FORMULA"
+            VERSION="${INPUT_VERSION#v}"
+          else
+            FORMULA="$DISPATCH_FORMULA"
+            VERSION="${DISPATCH_VERSION#v}"
+          fi
+          case "$FORMULA" in
+            atomic-installer|log-streamer) ;;
+            *) echo "::error::Unsupported formula: $FORMULA"; exit 1 ;;
+          esac
+          echo "formula=$FORMULA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Update formula from release SHA256SUMS.txt
+        run: |
+          python3 scripts/update-formula.py \
+            --formula "${{ steps.meta.outputs.formula }}" \
+            --version "${{ steps.meta.outputs.version }}"
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload updated formula
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: updated-formula
+          path: Formula/${{ steps.meta.outputs.formula }}.rb
+
+  verify:
+    name: Verify ${{ needs.prepare.outputs.formula }} (${{ matrix.os }})
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    steps:
+      - name: Checkout tap
+        uses: actions/checkout@v4
+
+      - name: Download updated formula
+        uses: actions/download-artifact@v4
+        with:
+          name: updated-formula
+          path: Formula
+
+      - name: Set up Homebrew on Linux
+        if: runner.os == 'Linux'
+        uses: Homebrew/actions/setup-homebrew@master
+
+      - name: Link checkout into Homebrew tap directory
+        run: |
+          set -euo pipefail
+          TAP_DIR="$(brew --repository)/Library/Taps/siphai-soc/homebrew-tap"
+          mkdir -p "$(dirname "$TAP_DIR")"
+          rm -rf "$TAP_DIR"
+          ln -s "$GITHUB_WORKSPACE" "$TAP_DIR"
+
+      - name: Audit, install, and test formula
+        run: |
+          set -euo pipefail
+          FORMULA="${{ needs.prepare.outputs.formula }}"
+          brew audit --strict "siphai-soc/tap/${FORMULA}"
+          brew install "siphai-soc/tap/${FORMULA}"
+          brew test "siphai-soc/tap/${FORMULA}"
+          "${FORMULA}" --version
+
+  commit:
+    name: Commit and push updated formula
+    needs: [prepare, verify]
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tap
+        uses: actions/checkout@v4
+
+      - name: Download updated formula
+        uses: actions/download-artifact@v4
+        with:
+          name: updated-formula
+          path: Formula
+
+      - name: Commit and push to main
+        run: |
+          set -euo pipefail
+          FORMULA="${{ needs.prepare.outputs.formula }}"
+          VERSION="${{ needs.prepare.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "Formula/${FORMULA}.rb"
+          git commit -m "${FORMULA} ${VERSION}"
+          git push origin main
