@@ -5,20 +5,20 @@ class AtomicInstaller < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/SiphAI-SOC/atomic-installer/releases/download/v0.1.1/atomic-installer-v0.1.1-aarch64-apple-darwin.tar.gz"
-      sha256 "efd6d4099c031096f847ccf05836f303cea65b946907dc8e2b3c598829fbb1cf"
+      url "https://github.com/SiphAI-SOC/atomic-installer/releases/download/v0.1.2/atomic-installer-v0.1.2-aarch64-apple-darwin.tar.gz"
+      sha256 "91eee8335e3df53380b6693cb1ef63430699fd24f53e02bb955a7ddd9e61047f"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/SiphAI-SOC/atomic-installer/releases/download/v0.1.1/atomic-installer-v0.1.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "c52937347aa1267d6acc2d7cc287c368beb7ab761d5a55bb8cd701f33d0c64fb"
+      url "https://github.com/SiphAI-SOC/atomic-installer/releases/download/v0.1.2/atomic-installer-v0.1.2-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "e16add34aaaf7e39eababc67125f520932e588734eb14ae8a8b0d24c5222d509"
     end
 
     on_arm do
-      url "https://github.com/SiphAI-SOC/atomic-installer/releases/download/v0.1.1/atomic-installer-v0.1.1-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "98b35426cf9a71f82b8adda888f83463a060a396de59bf837441ea77e4dadea0"
+      url "https://github.com/SiphAI-SOC/atomic-installer/releases/download/v0.1.2/atomic-installer-v0.1.2-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "a1c828402827968b201a7c4a114fdff622659e1f781f499c701dbcbf53206ebc"
     end
   end
 
