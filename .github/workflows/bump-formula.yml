@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [macos-14, ubuntu-24.04]
+        os: [macos-26, ubuntu-24.04]
     steps:
       - name: Checkout tap
         uses: actions/checkout@v4
