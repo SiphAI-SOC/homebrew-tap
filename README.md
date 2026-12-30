@@ -13,6 +13,7 @@ Official Homebrew tap for [SiphAI-SOC](https://github.com/SiphAI-SOC) CLI tools.
 
 ```sh
 brew tap siphai-soc/tap
+brew trust siphai-soc/tap # required on Homebrew 7+
 brew install siphai-soc/tap/atomic-installer
 brew install siphai-soc/tap/log-streamer
 ```

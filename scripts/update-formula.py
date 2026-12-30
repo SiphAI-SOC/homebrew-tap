@@ -48,40 +48,38 @@ def fetch_checksums(repo: str, version: str) -> dict[str, str]:
 
 def update_formula_file(formula: str, version: str, checksums: dict[str, str], root: Path) -> None:
     cfg = FORMULAS[formula]
+    repo = cfg["repo"]
     formula_path = root / "Formula" / f"{formula}.rb"
     if not formula_path.exists():
         raise SystemExit(f"Formula file not found: {formula_path}")
 
-    resolved: dict[str, str] = {}
+    resolved: dict[str, tuple[str, str]] = {}
     for key in ("darwin_arm64", "linux_x86_64", "linux_arm64"):
         asset = cfg[key].format(version=version)
         if asset not in checksums:
             raise SystemExit(f"Missing checksum for {asset} in SHA256SUMS.txt")
-        resolved[key] = checksums[asset]
+        url = f"https://github.com/{repo}/releases/download/v{version}/{asset}"
+        resolved[key] = (url, checksums[asset])
 
     content = formula_path.read_text(encoding="utf-8")
 
-    new_content, count = re.subn(
-        r'^(\s*version\s+)"[^"]+"',
-        rf'\1"{version}"',
-        content,
-        count=1,
-        flags=re.MULTILINE,
-    )
-    if count != 1:
-        raise SystemExit(f"Could not update version line in {formula_path}")
-
     for key in ("darwin_arm64", "linux_x86_64", "linux_arm64"):
         suffix = cfg[key].split("{version}-", 1)[1]
+        new_url, new_sha = resolved[key]
         pattern = re.compile(
-            rf'(url\s+"[^"]*{re.escape(suffix)}"\s*\n\s*sha256\s+)"[0-9a-f]{{64}}"',
+            rf'(?P<indent>[ \t]*)url\s+"[^"]*{re.escape(suffix)}"\s*\n'
+            rf'[ \t]*sha256\s+"[0-9a-f]{{64}}"',
             re.MULTILINE,
         )
-        new_content, replaced = pattern.subn(rf'\1"{resolved[key]}"', new_content, count=1)
+        content, replaced = pattern.subn(
+            rf'\g<indent>url "{new_url}"\n\g<indent>sha256 "{new_sha}"',
+            content,
+            count=1,
+        )
         if replaced != 1:
-            raise SystemExit(f"Could not update sha256 block for {suffix} in {formula_path}")
+            raise SystemExit(f"Could not update url/sha256 block for {suffix} in {formula_path}")
 
-    formula_path.write_text(new_content, encoding="utf-8")
+    formula_path.write_text(content, encoding="utf-8")
     print(f"Updated {formula_path} to v{version}")
 
 
