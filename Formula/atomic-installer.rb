@@ -28,7 +28,9 @@ class AtomicInstaller < Formula
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/atomic-installer --version")
-    assert_match "Usage", shell_output("#{bin}/atomic-installer --help")
+    help_output = shell_output("#{bin}/atomic-installer --help")
+    assert_match "atomic-installer #{version}", help_output
+    assert_match "USAGE:", help_output
+    assert_match "compdef", shell_output("#{bin}/atomic-installer --completions zsh")
   end
 end

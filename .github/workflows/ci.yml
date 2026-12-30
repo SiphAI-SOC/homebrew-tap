@@ -44,5 +44,5 @@ jobs:
           set -euo pipefail
           brew install siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
           brew test siphai-soc/tap/atomic-installer siphai-soc/tap/log-streamer
-          atomic-installer --version
+          atomic-installer --help | head -n 1
           log-streamer --version

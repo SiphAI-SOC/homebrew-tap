@@ -119,7 +119,11 @@ jobs:
           brew audit --strict "siphai-soc/tap/${FORMULA}"
           brew install "siphai-soc/tap/${FORMULA}"
           brew test "siphai-soc/tap/${FORMULA}"
-          "${FORMULA}" --version
+          if [ "$FORMULA" = "atomic-installer" ]; then
+            atomic-installer --help | head -n 1
+          else
+            "${FORMULA}" --version
+          fi
 
   commit:
     name: Commit and push updated formula
