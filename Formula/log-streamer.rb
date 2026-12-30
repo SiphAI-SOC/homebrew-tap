@@ -5,20 +5,20 @@ class LogStreamer < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/SiphAI-SOC/log-streamer/releases/download/v0.2.0/log-streamer-v0.2.0-macos-arm64.tar.gz"
-      sha256 "7155bf4b9913d59998622bd1852848cdd31e517421f8c72d754c607d734b8e84"
+      url "https://github.com/SiphAI-SOC/log-streamer/releases/download/v0.3.0/log-streamer-v0.3.0-macos-arm64.tar.gz"
+      sha256 "c7c04b4f796eedbf7def48af59a12ddac2ce6e2c6a5de4da734e802ec1ffef1c"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/SiphAI-SOC/log-streamer/releases/download/v0.2.0/log-streamer-v0.2.0-linux-x86_64.tar.gz"
-      sha256 "831242189a9d6e406b74a302985821343c0432e8b8eb19b71c94ef3881835cb6"
+      url "https://github.com/SiphAI-SOC/log-streamer/releases/download/v0.3.0/log-streamer-v0.3.0-linux-x86_64.tar.gz"
+      sha256 "5dc733600f011e7b52d3a6e9001c629178b16691815fe75400ae7e381beef581"
     end
 
     on_arm do
-      url "https://github.com/SiphAI-SOC/log-streamer/releases/download/v0.2.0/log-streamer-v0.2.0-linux-arm64.tar.gz"
-      sha256 "13c175c6f65f11c047e01a37b036af68a3cf74dc9399ad8e6d858b30c0ea8354"
+      url "https://github.com/SiphAI-SOC/log-streamer/releases/download/v0.3.0/log-streamer-v0.3.0-linux-arm64.tar.gz"
+      sha256 "242028a119a8830a0810067e8bde7afe43130c063edb6c900055ee9eeae5eba2"
     end
   end
 
